@@ -44,4 +44,44 @@ It is __essential__ to use `t[:, np.newaxis]` when using `fit_transform()` when 
 
 # Calculating Decay Rate Distribution
 
+In order to calculate the decay rate distribution, the appropriate estimators should be imported. As explained in the paper, we use Poisson statistics to describe time-resolved photoluminescence measurements. `lumiml` provides basic estimator `PoissonElasticNet`, which tries to minimize the Poisson negative log-likelihood with penalty terms taken into account. 
+
+However, in order to optimize the regularization, optimal parameters `alpha` and `l1_ratio` should be found. Please note here that finding both parameters at the same time using cross-validation should be done using nested cross-validation (see explanation [here]()). Alternatively, you can keep one hold-out (validation set) and use that one to test for `l1_ratio` and use standard _k-fold cross-validation_ to find `alpha`.
+
+Cross-validation can be used either through `scikit-learn` library or with class `PoissonElasticNetCV` in `lumiml`.
+
+
+```python
+from lumiml.model_selection import PoissonElasticNetCV
+from lumiml.models import PoissonElasticNet
+
+# define the estimator
+# here, alpha is given as a placeholder, if you use cross-validation to find optimal alpha, it will be reset
+# l1_ratio is 0.5 by default
+# INFO: default algorithm is nlopt.NELDER_MEAD
+
+penet = PoissonElasticNet(
+    alpha=1e-8,
+    fix_intercept=True, # do not fit for the background ==> value should be provided
+    intercept_guess=0,  # value for the background counts
+    max_iter=50000,     # value for the max number of iterations
+    l1_ratio = 0.5      # l1_ratio
+)
+
+# Helper class for performing cross-validation
+penet_cv = PoissonElasticNetCV(
+    estimator=penet,                                # define the estimator --> please read the code above
+    param_grid={'alpha': np.logspace(-9, -5, 31)},  # define the parameter space to optimize
+    cv=3,                                           # cross-validation strategy cv=3 will do 3-fold cross-validation
+    verbose=1,                                      # level of text written during computation. For max. speed, please set to 0
+    n_jobs=2                                        # Multi-threading. n_jobs=2 will use two threads; n_jobs=-1 will use all resources available
+)
+
+
+# Now, you can fit the model
+
+penet_cv.fit(X,y)
+
+```
+
 
